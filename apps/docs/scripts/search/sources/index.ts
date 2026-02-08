@@ -7,6 +7,7 @@ import {
 } from './github-discussion.js'
 import { LintWarningsGuideLoader, type LintWarningsGuideSource } from './lint-warnings-guide.js'
 import { MarkdownLoader, type MarkdownSource } from './markdown.js'
+import { PdfLoader, type PdfSource } from './pdf.js'
 import { IntegrationLoader, type IntegrationSource, fetchPartners } from './partner-integrations.js'
 import {
   CliReferenceLoader,
@@ -25,6 +26,7 @@ export type SearchSource =
   | GitHubDiscussionSource
   | IntegrationSource
   | LintWarningsGuideSource
+  | PdfSource
 
 export async function fetchGuideSources() {
   const guides = (await GuideModelLoader.allFromFs()).unwrapLeft()
@@ -124,6 +126,25 @@ export async function fetchLintWarningsGuideSources() {
 }
 
 /**
+ * Fetches PDF document sources from a directory.
+ *
+ * Scans the configured PDF directory (PDF_DOCS_DIR env var) for .pdf files
+ * and returns PdfSource instances that handle text extraction with proper
+ * cleanup for academic papers (fixing concatenated words, ligatures, etc.).
+ */
+export async function fetchPdfSources() {
+  const pdfDir = process.env.PDF_DOCS_DIR
+  if (!pdfDir) return []
+
+  try {
+    return new PdfLoader('pdf', pdfDir).load()
+  } catch (error) {
+    console.warn('Failed to load PDF sources:', error)
+    return []
+  }
+}
+
+/**
  * Fetches all the sources we want to index for search
  */
 export async function fetchAllSources(fullIndex: boolean) {
@@ -164,6 +185,8 @@ export async function fetchAllSources(fullIndex: boolean) {
     )
     .then((data) => data.flat())
 
+  const pdfSources = fullIndex ? fetchPdfSources() : []
+
   const sources: SearchSource[] = (
     await Promise.all([
       guideSources,
@@ -178,6 +201,7 @@ export async function fetchAllSources(fullIndex: boolean) {
       cliReferenceSource,
       partnerIntegrationSources,
       githubDiscussionSources,
+      pdfSources,
     ])
   ).flat()
 
